@@ -1,0 +1,19 @@
+[project]
+name = "pyinfra-ops"
+version = "0.1.0"
+description = "Pyinfra operations and deploys"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1",
+    "pyinfra>=3.5",
+]
+
+[tool.ruff]
+line-length = 120
+
+[dependency-groups]
+dev = [
+    "python-lsp-ruff>=2.2.2",
+    "python-lsp-server>=1.12.2",
+]

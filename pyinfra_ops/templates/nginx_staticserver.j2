@@ -1,0 +1,24 @@
+server {
+        listen 80;
+        listen [::]:80;
+
+        root {{ root }};
+        index index.html;
+
+        server_name {{ server_name }};
+
+        error_page 404 /errors/404.html;
+
+        location / {
+                # First attempt to serve request as file, then
+                # as directory, then fall back to displaying a 404.
+                try_files $uri $uri/ =404;
+        }
+
+        location /errors {
+                root  /var/www;
+        }
+
+        access_log /var/log/nginx/{{ server_name }}_access.log;
+        error_log /var/log/nginx/{{ server_name }}_error.log;
+}

@@ -1,0 +1,134 @@
+:root {
+    --light-color:#eb7b3f;
+    --dark-color:#dc6d32;
+/*    --dark-color:#000000;*/
+    --img-size: 1000px;
+}
+
+html, body {
+    height: 100%;
+}
+
+#main {
+    padding: 10px 0 90px 0;
+}
+
+#all-container {
+    min-height: 100%;
+    position: relative;
+}
+
+body {
+    background: #FFFFFF;
+    font-family: "Ubuntu", "Lucida Sans Unicode", "Lucida Grande", sans-serif;
+    color: #343434;
+    font-size: 13px;
+}
+
+img, object, embed {
+    max-width: 100%;
+}
+
+.container {
+    max-width: var(--img-size);
+    min-width: var(--img-size);
+    width: 1000px;
+    margin: 0 auto;
+}
+
+.image-container404 {
+    box-shadow: 0 12px 12px -12px rgba(0, 0, 0, 0.3);
+    padding: 5px;
+    border: 1px solid #e1e1e1;
+    text-align: center;
+    width: 810px;
+    margin: 10px auto 20px auto;
+}
+
+.float-left {
+    float: left;
+}
+
+.float-right {
+    float: right;
+}
+
+.clearfix:before,
+.clearfix:after {
+    content: "\0020";
+    display: block;
+    height: 0;
+    overflow: hidden;
+}
+
+.clearfix:after {
+    clear: both;
+}
+
+.arrow_box-left-big {
+    position: relative;
+    padding: 15px 10px;
+    margin: 0 0 20px 0;
+    font-size: 16px;
+    font-weight: 300;
+    border-radius: 4px;
+    background: linear-gradient(to bottom, var(--light-color) 0%, var(--light-color) 100%);
+    border: 1px solid var(--dark-color);
+    color: #fff;
+    box-shadow: inset 0px 1px 0px 0px rgba(255, 255, 255, 0.3);
+}
+
+.arrow_box-left-big:after,
+.arrow_box-left-big:before {
+    right: 100%;
+    border: solid transparent;
+    content: " ";
+    height: 0;
+    width: 0;
+    position: absolute;
+    pointer-events: none;
+}
+
+.arrow_box-left-big:after {
+    border-right-color: var(--light-color);
+    border-width: 10px;
+    top: 50%;
+    margin-top: -10px;
+}
+
+.arrow_box-left-big:before {
+    border-right-color: var(--dark-color);
+    border-width: 11px;
+    top: 50%;
+    margin-top: -11px;
+}
+
+.arrow_box-left-big.right:after {
+    border-right: none;
+    border-left-color: var(--light-color);
+}
+
+.arrow_box-left-big.right:before {
+    border-right: none;
+    border-left-color: var(--dark-color);
+}
+
+.arrow_box-left-big.right:after,
+.arrow_box-left-big.right:before {
+    left: 100%;
+}
+
+
+.message404 {
+    font-weight: 300;
+    font-size: 28px;
+    margin-top: 10px;
+}
+
+.message404 span {
+    font-weight: 500;
+    font-size: 72px;
+    color: var(--light-color);
+    position: relative;
+    top: 10px;
+}
