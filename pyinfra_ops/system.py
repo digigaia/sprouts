@@ -37,10 +37,10 @@ def home(username):
 
 @deploy('Put SSH key in user ~/.ssh folder')
 def put_ssh_key(src, username, keyname=None, ssh_dir=None):
-    """Puts ssh key in ~/.ssh using provided keyname. Also puts associated public key if found."""
+    """Put ssh key in ~/.ssh using provided keyname. Also put associated public key if found."""
 
     given_ssh_dir = ssh_dir
-    ssh_dir = ssh_dir or home(username) + '/.ssh'
+    ssh_dir = ssh_dir or f'{home(username)}/.ssh'
 
     local_key = Path(src).expanduser()
     if not keyname:
