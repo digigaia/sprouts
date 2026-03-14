@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-def install_tailscale():
+from pyinfra import host, logger
+from pyinfra.facts.server import LsbRelease
+from pyinfra.operations import apt, python
+
+from .system import add_apt_repo, add_unattended_upgrades, enable_unattended_upgrades
+
+def install_tailscale(with_unattended_upgrades=True):
     lsb = host.get_fact(LsbRelease)
     distro = lsb['id'].lower()       # Debian, Ubuntu, ...
     suite = lsb['codename'].lower()  # bookworm, trixie, ...
@@ -13,14 +19,12 @@ def install_tailscale():
                  suites=[suite],
                  components=['main'])
 
-    enable_unattended_upgrades('Tailscale', origins=['Tailscale:*'])
-
     apt.update()
     apt.packages('tailscale')
 
-    cfg = get_config(host)
-    if cfg['system'].get('unattended_upgrades', True):
+    if with_unattended_upgrades:
         add_unattended_upgrades('Tailscale', 'pkgs.tailscale.com')
+        enable_unattended_upgrades('Tailscale', origins=['Tailscale:*'])
 
     def show_instructions_tailscale():
         logger.warning('='*120)

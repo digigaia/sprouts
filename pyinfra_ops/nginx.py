@@ -5,6 +5,8 @@ from pyinfra.api import deploy
 from pyinfra.operations import apt, files, server, systemd
 from collections.abc import Sequence
 
+from .common import localpath
+
 
 @deploy('Install nginx')
 def install():
@@ -20,17 +22,31 @@ def install():
 def install_doge_errors():
     # install default 404 page
     for f in ['404.html', 'doge404.css', '404-thisisdog.jpg']:
-        files.put(src=f'files/{f}', dest=f'/var/www/errors/{f}')
+        files.put(src=localpath(f'files/{f}'), dest=f'/var/www/errors/{f}')
 
 
 @deploy('Deploy nginx config for a given server name')
-def deploy_config(server_name, src='templates/nginx_staticserver.j2', **kwargs):
+def deploy_config(server_name, root, src=None, htpasswd_path=None):
+    """Deploy the nginx config for a static website.
+
+    Args:
+        server_name: the server names, usually its DNS value (eg: www.example.com)
+        root: the folder from which to serve files
+        src: the template to be used for the config, a good default is provided
+        htpasswd_path: the remote path to a htpasswd file (optional)
+    """
+    if not root.endswith('/'):
+        root = root + '/'
+
+    if src is None:
+        src = localpath('templates/nginx_staticserver.j2')
+
     files.template(name=f'Copy nginx config for {server_name}',
                    src=src,
                    dest=f'/etc/nginx/sites-available/{server_name}',
-                   # root=f'/home/{username}/www/{name}',
+                   root=root,
                    server_name=server_name,
-                   **kwargs)
+                   htpasswd_path=htpasswd_path)
 
     files.link(name=f'Activate nginx config for {server_name}',
                path=f'/etc/nginx/sites-enabled/{server_name}',

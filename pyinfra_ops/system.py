@@ -4,20 +4,35 @@
 from pyinfra import host, logger
 from pyinfra.api import deploy
 from pyinfra.operations import apt, server, files
-from pyinfra.facts.server import LinuxDistribution, Users, Which
+from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users, Which
 from pyinfra.facts.files import File
 from pathlib import Path
-from core.config import get_config, run_as_user_args
-from core.servers import get_server_ip
-from core.facts import UvTools
 import io
 
-from .common import to_list, list_to_str
+from .common import to_list, list_to_str, localpath, run_as_user_args
+
+
+def get_system_info():
+    nproc = int(host.get_fact(Command, 'nproc'))
+    mem = host.get_fact(Command, 'free -k | grep Mem').split()[1]
+    mem = int(mem) // (1024*1024)
+
+    arch = host.get_fact(Arch)
+    if arch == 'x86_64':
+        arch = 'amd64'
+    elif arch == 'aarch64':
+        arch = 'arm64'
+    distro = host.get_fact(LinuxDistribution)
+
+    return {'nproc': nproc,
+            'ram': mem,
+            'arch': arch,
+            'distro': distro}
 
 
 def home(username):
     """Return the home folder for the given user."""
-    return '/root' if username == 'root' else f'/home/{username}'
+    return Path('/root' if username == 'root' else f'/home/{username}')
 
 
 @deploy('Put SSH key in user ~/.ssh folder')
@@ -44,7 +59,7 @@ def put_ssh_key(src, username, keyname=None, ssh_dir=None):
 
     if given_ssh_dir is None:
         # if we install the key in the default ssh dir, also make sure it's the default one
-        files.template(src='core/files/ssh_config.j2',
+        files.template(src=localpath('files/ssh_config.j2'),
                        dest=f'{ssh_dir}/config',
                        keyname=keyname,
                        user=username, group=username,
@@ -64,51 +79,58 @@ def remove_ssh_key(username, keyname, ssh_dir=None):
 
 @deploy('Create unix user')
 def create_unix_user(username, public_keys=None, shell=None, groups=None):
-    if username not in host.get_fact(Users):
-        server.user(user=username,
-                    groups=groups,
-                    shell=shell or '/bin/bash',
-                    public_keys=public_keys)
+    if username in host.get_fact(Users):
+        # user already exists, do not touch or modify
+        return
 
-        # we need to add these files manually, as `server.user` will not use `adduser`
-        # from debian and so those files are not created automatically
-        files.put(src='core/files/debian_bashrc',
-                  dest=f'/home/{username}/.bashrc',
-                  user=username, group=username)
+    server.user(user=username,
+                groups=groups,
+                shell=shell or '/bin/bash',
+                public_keys=public_keys)
 
-        files.put(src='core/files/debian_profile',
-                  dest=f'/home/{username}/.profile',
-                  user=username, group=username)
+    # we need to add these files manually, as `server.user` will not use `adduser`
+    # from debian and so those files are not created automatically
+    files.put(src=localpath('files/debian_bashrc'),
+              dest=f'/home/{username}/.bashrc',
+              user=username, group=username)
+
+    files.put(src=localpath('files/debian_profile'),
+              dest=f'/home/{username}/.profile',
+              user=username, group=username)
 
 
-@deploy('Deploy base system')
-def deploy_base_system():
-    cfg = get_config(host)
+@deploy('Deploy Debian/Ubuntu base system')
+def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
+    sys_info = get_system_info()
+    distro = sys_info['distro']
+
+    logger.warning(f"Installing on: {distro['release_meta']['PRETTY_NAME']} (arch: {sys_info['arch']})")
+    logger.warning(f'Host has {sys_info['nproc']} CPUs and {sys_info['ram']} Gb RAM')
 
     # run 'apt modernize-sources' unconditionally
-    distro = host.get_fact(LinuxDistribution)
     # FIXME: this test should be if apt.version >= 3
     if not (distro['name'] == 'Ubuntu' and distro['major'] < 24):  # old Ubuntu don't have it
         server.shell('apt modernize-sources -y')
 
-    if cfg['system'].get('update', True):
+    if update:
         apt.update()
         apt.upgrade()
 
-    apt.packages(['unattended-upgrades'], present=cfg['system'].get('unattended_upgrades', True))
+    apt.packages(['unattended-upgrades'], present=with_unattended_upgrades)
 
     packages = [
         # base dependencies
         'systemd-timesyncd', 'vim', 'git', 'htop', 'iotop', 'tmux', 'moreutils',
         'rsync', 'curl', 'file', 'ncdu', 'gnupg',
+        'acl',  # 'acl' is needed if we want to use pyinfra to push files to a given user, as it uses setfacl remotely
         # dev dependencies
         'python3', 'build-essential', 'cmake', 'ripgrep', 'fzf',
     ]
 
-    apt.packages(name='install dependencies',
-                 packages=packages)
+    apt.packages(packages=packages)
 
-    server.shell('update-alternatives --set editor /usr/bin/vim.basic')
+    server.shell(name='configure vim to be the default editor',
+                 commands=['update-alternatives --set editor /usr/bin/vim.basic'])
 
     # remove default non-root user, it is present by default in some VPS providers
     default_users = [
@@ -166,8 +188,7 @@ def configure_firewall(allow_ports=None, authorized_ips=None):
     for port in allow_ports:
         cmds += [f'ufw allow {ports.get(port, port)}']
 
-    for srv in authorized_ips:
-        ip = get_server_ip(srv)
+    for ip in authorized_ips:
         cmds += [f'ufw allow from {ip}']
 
     status = []
@@ -320,28 +341,3 @@ def add_unattended_upgrades(name, origin, distro=None):
     files.template(name=f'Create unattended upgrades file for {name}',
                    src=content, dest=filename,
                    software=name, origin=origin, distro=distro)
-
-
-
-
-@deploy('Install python packages using `uv tool`')
-def install_uv_tools(username, packages):
-    packages = to_list(packages)
-
-    # install uv globally if needed
-    if host.get_fact(Which, command='uv') is None:
-        server.shell(['curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh'])
-
-    uv_tools = [p['package'] for p in host.get_fact(UvTools, user=username)]
-    logger.debug(f'already installed uv tools: {uv_tools}')
-
-    cmds = []
-    for package in packages:
-        if package not in uv_tools:
-            cmds += [f'uv tool install {package}']
-        else:
-            logger.warning(f'{package} already installed, not updating')
-
-    if cmds:
-        server.shell(**run_as_user_args(username),
-                     commands=cmds)

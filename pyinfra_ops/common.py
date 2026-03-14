@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from pathlib import Path
+import inspect
+import os
+
 from pyinfra import host
 
 
@@ -10,6 +14,13 @@ def to_list(s) -> list:
 
 def list_to_str(lst, sep=' ') -> str:
     return sep.join(lst) if isinstance(lst, list) else lst
+
+
+def localpath(path: str | os.PathLike) -> Path:
+    # find the location of the calling file by going up 1 level in the stack frame
+    file = Path(inspect.currentframe().f_back.f_code.co_filename)
+
+    return file.parent / path
 
 
 def run_as_user_args(username):
