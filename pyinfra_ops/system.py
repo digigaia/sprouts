@@ -15,7 +15,7 @@ from .common import to_list, list_to_str, localpath, run_as_user_args
 def get_system_info():
     nproc = int(host.get_fact(Command, 'nproc'))
     mem = host.get_fact(Command, 'free -k | grep Mem').split()[1]
-    mem = int(mem) // (1024*1024)
+    mem = int(mem)
 
     arch = host.get_fact(Arch)
     if arch == 'x86_64':
@@ -28,6 +28,13 @@ def get_system_info():
             'ram': mem,
             'arch': arch,
             'distro': distro}
+
+
+def show_system_info():
+    sys_info = get_system_info()
+    logger.warning(f"Installing on: {sys_info['distro']['release_meta']['PRETTY_NAME']} (arch: {sys_info['arch']})")
+    logger.warning(f'Host has {sys_info['nproc']} CPUs and {sys_info['ram']/(1024*1024):.1f} Gb RAM')
+    return sys_info
 
 
 def home(username):
@@ -101,11 +108,8 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
 
 @deploy('Deploy Debian/Ubuntu base system')
 def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
-    sys_info = get_system_info()
+    sys_info = show_system_info()
     distro = sys_info['distro']
-
-    logger.warning(f"Installing on: {distro['release_meta']['PRETTY_NAME']} (arch: {sys_info['arch']})")
-    logger.warning(f'Host has {sys_info['nproc']} CPUs and {sys_info['ram']} Gb RAM')
 
     # run 'apt modernize-sources' unconditionally
     # FIXME: this test should be if apt.version >= 3
