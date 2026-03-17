@@ -108,12 +108,12 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
 
 @deploy('Deploy Debian/Ubuntu base system')
 def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
-    sys_info = show_system_info()
-    distro = sys_info['distro']
+    show_system_info()
 
-    # run 'apt modernize-sources' unconditionally
-    # FIXME: this test should be if apt.version >= 3
-    if not (distro['name'] == 'Ubuntu' and distro['major'] < 24):  # old Ubuntu don't have it
+    # run 'apt modernize-sources' unconditionally if we can (ie: apt version >= 3)
+    apt_version = host.get_fact(Command, 'apt --version').split()[1]  # first field is 'apt', 2nd is version
+    apt_major_version = int(apt_version.split('.')[0])
+    if apt_major_version >= 3:
         server.shell('apt modernize-sources -y')
 
     if update:
@@ -254,14 +254,14 @@ def install_go(username, version=None):
 
 
 @deploy('Install NodeJS and (optionally) Webpack')
-def install_nodejs(major_version=18, with_webpack=False):
+def install_nodejs(major_version=20, with_webpack=False):
     # install recent version of Node
     files.download(src=f'https://deb.nodesource.com/setup_{major_version}.x',
                    dest='/tmp/nodesource_setup.sh',
                    mode='755')
     server.shell(['/tmp/nodesource_setup.sh'])
 
-    apt.packages(['nodejs'])
+    apt.packages(['nodejs'])  # FIXME: add npm here?
     if with_webpack:
         server.shell(['npm install -D webpack-cli',
                       'npm install -D webpack',
