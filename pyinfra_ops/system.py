@@ -161,7 +161,7 @@ def deploy_main_user(user_cfg):
 
 
 @deploy('Configure firewall')
-def configure_firewall(allow_ports=None, authorized_ips=None):
+def configure_firewall(allow_ports=None, authorized_ips=None, reset=False):
     allow_ports = allow_ports or []
     authorized_ips = authorized_ips or []
 
@@ -171,12 +171,13 @@ def configure_firewall(allow_ports=None, authorized_ips=None):
     # ufw allow from 192.168.1.10 to any proto tcp port 80
     # ufw allow from 192.168.1.10    # should be sufficient, we just need to clear(allow) the host once, regardless of the ports
 
-    cmds = ['ufw --force reset',
-            'ufw default deny incoming',
-            'ufw default allow outgoing',
-            'ufw allow 22/tcp']  # always allow ssh
+    cmds = ['ufw --force reset'] if reset else []
+    cmds.extend(['ufw default deny incoming',
+                 'ufw default allow outgoing',
+                 'ufw allow 22/tcp',  # always allow ssh
+                 ])
 
-    ports = {'ssh': 22,
+    ports = {'ssh': '22/tcp',
              'http': 80,
              'https': 443,
              'eth1': 30303,        # geth p2p
