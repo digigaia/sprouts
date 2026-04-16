@@ -6,6 +6,7 @@ import inspect
 import os
 
 from pyinfra import host
+from pyinfra.facts.server import User
 
 
 def to_list(s) -> list:
@@ -34,3 +35,15 @@ def run_as_user_args(username):
     else:
         return {'_su_user': username,
                 '_use_su_login': True}
+
+
+# FIXME: investigate why no user when root in container
+def get_active_user(**kwargs) -> str:
+    """Return the name of the user that will perform a pyinfra operation by inspecting the passed kwargs."""
+    return (kwargs.get('_su_user') or
+            kwargs.get('_sudo_user') or
+            kwargs.get('_doas_user') or
+            host.get_fact(User) or
+            # it might happen that docker doesn't know which user is running the commands (TODO: investigate why!)
+            # and so we default to 'root' (which is probably what docker is running as inside the container)
+            'root')

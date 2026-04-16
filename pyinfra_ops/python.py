@@ -4,20 +4,10 @@
 from pyinfra import host, logger
 from pyinfra.api import deploy
 from pyinfra.operations import server
-from pyinfra.facts.server import User, Which
+from pyinfra.facts.server import Which
 
-from .common import to_list
+from .common import get_active_user, to_list
 from .facts import UvTools
-
-
-def get_active_user(**kwargs) -> str:
-    return (kwargs.get('_su_user') or
-            kwargs.get('_sudo_user') or
-            kwargs.get('_doas_user') or
-            host.get_fact(User) or
-            # it might happen that docker doesn't know which user is running the commands (TODO: investigate why!)
-            # and so we default to 'root' (which is probably what docker is running as inside the container)
-            'root')
 
 
 def install_uv(**kwargs):

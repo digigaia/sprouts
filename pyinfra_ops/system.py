@@ -86,6 +86,9 @@ def remove_ssh_key(username, keyname, ssh_dir=None):
 
 @deploy('Create unix user')
 def create_unix_user(username, public_keys=None, shell=None, groups=None):
+    # TODO: we will most certainly call this from a debian/ubuntu system
+    #       check it is the case, and use 'adduser' instead, so we don't have
+    #       to manually copy the debian bashrc file (which could become outdated at some point)
     if username in host.get_fact(Users):
         # user already exists, do not touch or modify
         return
@@ -139,13 +142,13 @@ def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
     # remove default non-root user, it is present by default in some VPS providers
     default_users = [
         'admin',     # gandi
-        'debian',    # gandi, debian images
+        'debian',    # gandi, debian images, ovh
         'linuxuser', # vultr
     ]
 
     for user in default_users:
-        server.user(user=user,
-                    present=False)
+        # we're assuming a debian system, so use this instead of pyinfra generic `server.user(present=False)`
+        server.shell(f'deluser --remove-all-files {user}')
 
 
 @deploy('Deploy main user')
@@ -226,6 +229,7 @@ def install_rust(username, version=None):
 
     if username == 'root':
         # FIXME: this is not the best way to do it, we need to fix a way to put /root/.cargo on the path for root `sh`
+        #        look into using `get_active_user` and check e.g. how `install_uv` does it for inspiration
         commands += ['ln -s /root/.cargo/bin/cargo /usr/local/bin/cargo',
                      'ln -s /root/.cargo/bin/rustup /usr/local/bin/rustup']
 
@@ -262,7 +266,7 @@ def install_nodejs(major_version=20, with_webpack=False):
                    mode='755')
     server.shell(['/tmp/nodesource_setup.sh'])
 
-    apt.packages(['nodejs'])  # FIXME: add npm here?
+    apt.packages(['nodejs'])  # NOTE: 'npm' comes with 'nodejs' package
     if with_webpack:
         server.shell(['npm install -D webpack-cli',
                       'npm install -D webpack',
