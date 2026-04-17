@@ -109,6 +109,18 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
               user=username, group=username)
 
 
+@deploy('Create service user')
+def create_service_user(username, authorize_login=False):
+    if authorize_login:
+        shell = '/bin/bash'
+    else:
+        shell = '/usr/sbin/nologin'
+
+    server.user(user=username,
+                ensure_home=False,
+                shell=shell)
+
+
 @deploy('Deploy Debian/Ubuntu base system')
 def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
     show_system_info()
