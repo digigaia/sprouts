@@ -5,8 +5,13 @@ from pathlib import Path
 import inspect
 import os
 
+from pydantic import BaseModel, ConfigDict
 from pyinfra import host
 from pyinfra.facts.server import User
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra='forbid', validate_assignment=True)
 
 
 def to_list(s) -> list:
