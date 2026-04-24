@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+from pyinfra import host
+from pyinfra.api import deploy
+from pyinfra.operations import apt, server, files
+from pyinfra.facts.server import Command
+import io
+
+from .common import to_list, list_to_str
+from .system import show_system_info
+
+
+@deploy('Deploy Debian/Ubuntu base system')
+def deploy_base_system(update=True, with_unattended_upgrades=True):
+    show_system_info()
+
+    # run 'apt modernize-sources' unconditionally if we can (ie: apt version >= 3)
+    apt_version = host.get_fact(Command, 'apt --version').split()[1]  # first field is 'apt', 2nd is version
+    apt_major_version = int(apt_version.split('.')[0])
+    if apt_major_version >= 3:
+        server.shell('apt modernize-sources -y')
+
+    if update:
+        apt.update()
+        apt.upgrade()
+
+    apt.packages(['unattended-upgrades'], present=with_unattended_upgrades)
+
+    packages = [
+        # base dependencies
+        'systemd-timesyncd', 'vim', 'git', 'htop', 'iotop', 'tmux', 'moreutils',
+        'rsync', 'curl', 'file', 'ncdu', 'gnupg',
+        'acl',  # 'acl' is needed if we want to use pyinfra to push files to a given user, as it uses setfacl remotely
+        # dev dependencies
+        'python3', 'build-essential', 'cmake', 'ripgrep', 'fzf',
+    ]
+
+    apt.packages(packages=packages)
+
+    server.shell(name='configure vim to be the default editor',
+                 commands=['update-alternatives --set editor /usr/bin/vim.basic'])
+
+    # remove default non-root user, it is present by default in some VPS providers
+    default_users = [
+        'admin',     # gandi
+        'debian',    # gandi, debian images, ovh
+        'linuxuser', # vultr
+    ]
+
+    for user in default_users:
+        # FIXME: if a user was there with a home folder, this doesn't seem to remove the home folder.
+        server.user(user=user,
+                    present=False)
+
+
+def format_apt_sources_files(props: dict) -> str:
+    flattened = [(k, list_to_str(v)) for k, v in props.items()]
+    return '\n'.join(f'{k}: {v}' for k, v in flattened) + '\n'  # add newline at end of file
+
+
+# nice article about the deb822 format: https://blobfolio.com/2022/deb822-and-apt-key/
+# reference: https://wiki.debian.org/SourcesList
+def add_apt_repo(*, name, keyring_url, uri, suites=None, components=None):
+    keyring_name = f'{name.lower()}-archive-keyring'
+    keyring_file = f'/usr/share/keyrings/{keyring_name}.gpg'
+    apt_source_file = f'/etc/apt/sources.list.d/{name}.sources'
+
+    # import GPG signing key
+    server.shell(name=f'Import {name} GPG signing key',
+                 commands=[
+                     # 'mkdir -p --mode 755 /usr/share/keyrings',
+                     f'curl -fsSL {keyring_url} | gpg --dearmor > {keyring_file}',
+                 ])
+
+    # create apt sources file, using new deb822 format
+    repo_properties = {
+        'Enabled': 'yes',
+        'Types': 'deb',
+        'URIs': uri,
+        'Suites': suites,
+        'Components': components,
+        'Signed-By': keyring_file,
+    }
+    repo_file = io.StringIO(format_apt_sources_files(repo_properties))
+
+    files.put(name=f'Add {name} APT repo',
+              src=repo_file, dest=apt_source_file)
+
+
+def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
+    if origins is None and origins_pattern is None:
+        raise ValueError("You need to specify either 'origins' or 'origins_pattern' "
+                         f"to enable unattended-upgrades for {name}")
+    lines = [f'## unattended upgrades for the {name} software']
+
+    if origins:
+        lines.extend(['', 'Unattended-Upgrade::Allowed-Origins {'])
+        lines.extend(f'        "{line}";' for line in to_list(origins))
+        lines.append('};')
+
+    if origins_pattern:
+        lines.extend(['', 'Unattended-Upgrade::Origins-Pattern {'])
+        lines.extend(f'        "{line}";' for line in to_list(origins_pattern))
+        lines.append('};')
+
+    lines.append('')
+
+    files.put(name=f'Add unattended-upgrades config for {name}',
+              src=io.StringIO('\n'.join(lines)),
+              dest=f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades')

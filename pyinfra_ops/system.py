@@ -321,10 +321,6 @@ def add_apt_repo(*, name, keyring_url, uri, suites=None, components=None):
 
 
 def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
-    if get_config(host)['system'].get('enable_unattended_upgrades', True) is False:
-        logger.warning(f'Not enabling unattended-upgrades for {name}, config var is set to False')
-        return
-
     if origins is None and origins_pattern is None:
         raise ValueError("You need to specify either 'origins' or 'origins_pattern' "
                          f"to enable unattended-upgrades for {name}")
@@ -345,20 +341,3 @@ def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
     files.put(name=f'Add unattended-upgrades config for {name}',
               src=io.StringIO('\n'.join(lines)),
               dest=f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades')
-
-
-_UNATTENDED_UPGRADES = """## unattended upgrades for the {{ software }} software.
-
-Unattended-Upgrade::Allowed-Origins {
-    "{{ origin }}:{{ distro }}";
-};
-"""
-
-def add_unattended_upgrades(name, origin, distro=None):
-    """Add an unattended-upgrade file for the package(s) with the given name and origin repo."""
-    distro = distro or '${distro_codename}'
-    content = io.StringIO(_UNATTENDED_UPGRADES)
-    filename = f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades'
-    files.template(name=f'Create unattended upgrades file for {name}',
-                   src=content, dest=filename,
-                   software=name, origin=origin, distro=distro)
