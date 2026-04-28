@@ -4,7 +4,7 @@
 from pyinfra import host, logger
 from pyinfra.api import deploy
 from pyinfra.operations import apt, server, files
-from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users, Which
+from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users
 from pyinfra.facts.files import File
 from pathlib import Path
 import io
@@ -119,48 +119,6 @@ def create_service_user(username, authorize_login=False):
     server.user(user=username,
                 ensure_home=False,
                 shell=shell)
-
-
-@deploy('Deploy Debian/Ubuntu base system')
-def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
-    show_system_info()
-
-    # run 'apt modernize-sources' unconditionally if we can (ie: apt version >= 3)
-    apt_version = host.get_fact(Command, 'apt --version').split()[1]  # first field is 'apt', 2nd is version
-    apt_major_version = int(apt_version.split('.')[0])
-    if apt_major_version >= 3:
-        server.shell('apt modernize-sources -y')
-
-    if update:
-        apt.update()
-        apt.upgrade()
-
-    apt.packages(['unattended-upgrades'], present=with_unattended_upgrades)
-
-    packages = [
-        # base dependencies
-        'systemd-timesyncd', 'vim', 'git', 'htop', 'iotop', 'tmux', 'moreutils',
-        'rsync', 'curl', 'file', 'ncdu', 'gnupg',
-        'acl',  # 'acl' is needed if we want to use pyinfra to push files to a given user, as it uses setfacl remotely
-        # dev dependencies
-        'python3', 'build-essential', 'cmake', 'ripgrep', 'fzf',
-    ]
-
-    apt.packages(packages=packages)
-
-    server.shell(name='configure vim to be the default editor',
-                 commands=['update-alternatives --set editor /usr/bin/vim.basic'])
-
-    # remove default non-root user, it is present by default in some VPS providers
-    default_users = [
-        'admin',     # gandi
-        'debian',    # gandi, debian images, ovh
-        'linuxuser', # vultr
-    ]
-
-    for user in default_users:
-        # we're assuming a debian system, so use this instead of pyinfra generic `server.user(present=False)`
-        server.shell(f'deluser --remove-all-files {user}')
 
 
 @deploy('Deploy main user')

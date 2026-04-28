@@ -5,7 +5,7 @@ from pyinfra import host, logger
 from pyinfra.facts.server import LsbRelease
 from pyinfra.operations import apt, python
 
-from .system import add_apt_repo, add_unattended_upgrades, enable_unattended_upgrades
+from .system import add_apt_repo, enable_unattended_upgrades
 
 def install_tailscale(with_unattended_upgrades=True):
     lsb = host.get_fact(LsbRelease)
@@ -23,7 +23,8 @@ def install_tailscale(with_unattended_upgrades=True):
     apt.packages('tailscale')
 
     if with_unattended_upgrades:
-        add_unattended_upgrades('Tailscale', 'pkgs.tailscale.com')
+        # TODO: check that this commented line is now covered by the one after
+        # add_unattended_upgrades('Tailscale', 'pkgs.tailscale.com')
         enable_unattended_upgrades('Tailscale', origins=['Tailscale:*'])
 
     def show_instructions_tailscale():

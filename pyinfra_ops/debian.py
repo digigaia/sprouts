@@ -4,7 +4,7 @@
 from pyinfra import host
 from pyinfra.api import deploy
 from pyinfra.operations import apt, server, files
-from pyinfra.facts.server import Command
+from pyinfra.facts.server import Command, Users
 import io
 
 from .common import to_list, list_to_str
@@ -44,14 +44,15 @@ def deploy_base_system(update=True, with_unattended_upgrades=True):
     # remove default non-root user, it is present by default in some VPS providers
     default_users = [
         'admin',     # gandi
-        'debian',    # gandi, debian images, ovh
+        'debian',    # gandi, debian images, ovh, infomaniak (default debian image)
         'linuxuser', # vultr
     ]
+    active_users = host.get_fact(Users)
 
     for user in default_users:
-        # FIXME: if a user was there with a home folder, this doesn't seem to remove the home folder.
-        server.user(user=user,
-                    present=False)
+        if user in active_users:
+            # we're assuming a debian system, so use this instead of pyinfra generic `server.user(present=False)`
+            server.shell(f'deluser --remove-all-files {user}')
 
 
 def format_apt_sources_files(props: dict) -> str:
