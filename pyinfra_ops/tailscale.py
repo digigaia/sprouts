@@ -5,7 +5,8 @@ from pyinfra import host, logger
 from pyinfra.facts.server import LsbRelease
 from pyinfra.operations import apt, python
 
-from .system import add_apt_repo, enable_unattended_upgrades
+from .debian import add_apt_repo, enable_unattended_upgrades
+
 
 def install_tailscale(with_unattended_upgrades=True):
     lsb = host.get_fact(LsbRelease)

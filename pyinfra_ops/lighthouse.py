@@ -105,9 +105,6 @@ def compile(cfg: Config):
 @deploy('Install Lighthouse binary')
 def install(cfg: Config):
     # install binary
-    systemd.service('lighthousebeacon.service', running=False)
-    systemd.service('lighthousevalidator.service', running=False)
-
     server.shell(commands=[f'install {cfg.src_dir}/target/{cfg.build_profile}/lighthouse /usr/local/bin/'])
 
 
@@ -145,12 +142,6 @@ def setup_beacon_service(cfg: Config):
                    description='Lighthouse beacon node',
                    username=beacon_user,
                    cmd=f'/usr/local/bin/lighthouse beacon_node {" ".join(opts)}')
-
-    systemd.service(service='lighthousebeacon.service',
-                    running=True,
-                    restarted=True,
-                    enabled=True,
-                    daemon_reload=True)
 
 
 @deploy('Deploy beacon node')
@@ -203,17 +194,10 @@ def setup_validator_service(cfg: Config):
                    username=validator_user,
                    cmd=f'/usr/local/bin/lighthouse validator_client {" ".join(opts)}')
 
-    systemd.service(service='lighthousevalidator.service',
-                    running=True,
-                    restarted=True,
-                    enabled=True,
-                    daemon_reload=True)
-
 
 @deploy('Deploy validator')
 def deploy_validator(cfg: Config, install_systemd_units=True):
     create_service_user(validator_user)
-    systemd.service('lighthousevalidator.service', running=False)  # FIXME: this should be somewhere else
 
     # do not import account keys automatically, do it manually
     # ask Nico if necessary for code that does this
@@ -232,31 +216,58 @@ def deploy_validator(cfg: Config, install_systemd_units=True):
 
 @deploy('Deploy Lighthouse')
 def deploy_lighthouse(cfg: Config, steps: DeploySteps):
+    # save systemd services state
     beacon_running = host.get_fact(SystemdStatus).get('lighthousebeacon.service')
     validator_running = host.get_fact(SystemdStatus).get('lighthousevalidator.service')
     logger.warning(f'Beacon running: {beacon_running} - validator running: {validator_running}')
 
+    # compile the `lighthouse` binary
     if steps.compile:
         compile(cfg)
     else:
         logger.warning('Not compiling Lighthouse')
 
+    # stop systemd services before copying new binary
+    systemd.service('lighthousebeacon.service', running=False)
+    systemd.service('lighthousevalidator.service', running=False)
+
+    # install `lighthouse` binary
     install(cfg)
 
+    # install Lighthouse beacon service
     if steps.deploy_beacon:
         logger.warning('Will deploy Lighthouse beacon')
-        deploy_beacon(cfg)
+        deploy_beacon(cfg, install_systemd_units=steps.install_systemd_units)
 
+        if steps.install_systemd_units:
+            # restart service only if it was running before
+            systemd.service(service='lighthousebeacon.service',
+                            running=beacon_running,
+                            restarted=beacon_running,
+                            enabled=True,
+                            daemon_reload=True)
+
+    # install Lighthouse validator service
     if steps.deploy_validator:
         logger.warning('Will deploy Lighthouse validator')
-        deploy_validator(cfg)
+        deploy_validator(cfg, install_systemd_units=steps.install_systemd_units)
 
+        if steps.install_systemd_units:
+            # restart service only if it was running before
+            systemd.service(service='lighthousevalidator.service',
+                            running=validator_running,
+                            restarted=validator_running,
+                            enabled=True,
+                            daemon_reload=True)
+
+    # make sure to restore systemd services in the state they were before even if we didn't
+    # touch them on this pyinfra run
     if beacon_running:
         systemd.service('lighthousebeacon.service', running=True)
-
     if validator_running:
         systemd.service('lighthousevalidator.service', running=True)
 
+    # show warning about Siren and firewall
     if cfg.validator and cfg.validator.allow_siren_connection:
         def show_siren_warning():
             logger.warning('='*120)

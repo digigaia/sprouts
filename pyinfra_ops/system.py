@@ -7,9 +7,8 @@ from pyinfra.operations import apt, server, files
 from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users
 from pyinfra.facts.files import File
 from pathlib import Path
-import io
 
-from .common import to_list, list_to_str, localpath, run_as_user_args
+from .common import localpath, run_as_user_args
 
 
 def get_system_info():
@@ -93,6 +92,13 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
         # user already exists, do not touch or modify
         return
 
+    # if we are on a Debian-based system, use debian tools to create the user
+    if host.get_fact(LinuxDistribution)['name'].lower() in ('debian', 'ubuntu'):
+        server.shell([f'adduser --disabled-password --gecos "" {username}'])
+        server.user_authorized_keys(user=username, public_keys=public_keys)
+        return
+
+    # create user on a non-Debian system
     server.user(user=username,
                 groups=groups,
                 shell=shell or '/bin/bash',
@@ -150,7 +156,7 @@ def configure_firewall(allow_ports=None, authorized_ips=None, reset=False):
                  'ufw allow 22/tcp',  # always allow ssh
                  ])
 
-    ports = {'ssh': '22/tcp',
+    ports = {'ssh': 22,
              'http': 80,
              'https': 443,
              'eth1': 30303,        # geth p2p
@@ -190,6 +196,7 @@ def install_rust(username, version=None):
     # install rust using rustup
     commands = []
     if not host.get_fact(File, f'{home(username)}/.cargo/bin/rustup'):
+        files.file('/tmp/install_rustup.sh', present=False)  # ensure file is not there so we can write to it
         commands += ['curl https://sh.rustup.rs -sSf > /tmp/install_rustup.sh',
                      'sh /tmp/install_rustup.sh -y']
 
@@ -242,60 +249,3 @@ def install_nodejs(major_version=20, with_webpack=False):
                       'npm install -D webpack',
                       'npm install -D webpack-dev-server'],
                       _chdir='/root')
-
-
-def format_apt_sources_files(props: dict) -> str:
-    flattened = [(k, list_to_str(v)) for k, v in props.items()]
-    return '\n'.join(f'{k}: {v}' for k, v in flattened) + '\n'  # add newline at end of file
-
-
-# nice article about the deb822 format: https://blobfolio.com/2022/deb822-and-apt-key/
-# reference: https://wiki.debian.org/SourcesList
-def add_apt_repo(*, name, keyring_url, uri, suites=None, components=None):
-    keyring_name = f'{name.lower()}-archive-keyring'
-    keyring_file = f'/usr/share/keyrings/{keyring_name}.gpg'
-    apt_source_file = f'/etc/apt/sources.list.d/{name}.sources'
-
-    # import GPG signing key
-    server.shell(name=f'Import {name} GPG signing key',
-                 commands=[
-                     # 'mkdir -p --mode 755 /usr/share/keyrings',
-                     f'curl -fsSL {keyring_url} | gpg --dearmor > {keyring_file}',
-                 ])
-
-    # create apt sources file, using new deb822 format
-    repo_properties = {
-        'Enabled': 'yes',
-        'Types': 'deb',
-        'URIs': uri,
-        'Suites': suites,
-        'Components': components,
-        'Signed-By': keyring_file,
-    }
-    repo_file = io.StringIO(format_apt_sources_files(repo_properties))
-
-    files.put(name=f'Add {name} APT repo',
-              src=repo_file, dest=apt_source_file)
-
-
-def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
-    if origins is None and origins_pattern is None:
-        raise ValueError("You need to specify either 'origins' or 'origins_pattern' "
-                         f"to enable unattended-upgrades for {name}")
-    lines = [f'## unattended upgrades for the {name} software']
-
-    if origins:
-        lines.extend(['', 'Unattended-Upgrade::Allowed-Origins {'])
-        lines.extend(f'        "{line}";' for line in to_list(origins))
-        lines.append('};')
-
-    if origins_pattern:
-        lines.extend(['', 'Unattended-Upgrade::Origins-Pattern {'])
-        lines.extend(f'        "{line}";' for line in to_list(origins_pattern))
-        lines.append('};')
-
-    lines.append('')
-
-    files.put(name=f'Add unattended-upgrades config for {name}',
-              src=io.StringIO('\n'.join(lines)),
-              dest=f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades')

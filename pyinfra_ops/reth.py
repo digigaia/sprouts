@@ -22,10 +22,6 @@ eth1_user = 'reth'
 datadir = '/var/lib/reth'
 logdir = '/var/log/reth'
 
-# FIXME: remove this var, move the part where we install them in a separate function
-#        let the caller decide if/when to install those
-install_systemd_units = True
-
 
 ################################################################################
 ##                                                                            ##

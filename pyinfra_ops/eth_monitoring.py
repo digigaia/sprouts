@@ -170,7 +170,7 @@ def install_prometheus_dashboards(eth1_service, grafana_admin_password):
                          'master/prometheus/node-exporter-full.json')
         import_dashboard(client,
                          'Node Exporter',
-                         httpx.get(dashboard_url).text,
+                         httpx.get(dashboard_url).raise_for_status().text,
                          {
                              'DS_PROMETHEUS': ds_prometheus_uid
                          })
@@ -189,7 +189,7 @@ def install_prometheus_dashboards(eth1_service, grafana_admin_password):
                              'main/etc/grafana/dashboards/overview.json')
             import_dashboard(client,
                              'Reth',
-                             httpx.get(dashboard_url).text,
+                             httpx.get(dashboard_url).raise_for_status().text,
                              {
                                  'DS_PROMETHEUS': ds_prometheus_uid,
                                  'DS_EXPRESSION': '__expr__',
@@ -201,7 +201,8 @@ def install_prometheus_dashboards(eth1_service, grafana_admin_password):
                          'master/dashboards/Summary.json')
         import_dashboard(client,
                          'Lighthouse',
-                         httpx.get(dashboard_url).text.replace('"title": "Summary"', '"title": "Lighthouse"'),
+                         (httpx.get(dashboard_url).raise_for_status().text
+                          .replace('"title": "Summary"', '"title": "Lighthouse"')),
                          {
                              'DS_PROMETHEUS': ds_prometheus_uid
                          })

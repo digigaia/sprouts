@@ -6,7 +6,7 @@ from pyinfra.api import deploy
 from pyinfra.operations import server
 from pyinfra.facts.server import Which
 
-from .common import get_active_user, to_list
+from .common import get_active_user, run_as_user_args, to_list
 from .facts import UvTools
 
 
@@ -22,11 +22,12 @@ def install_uv(**kwargs):
 
 
 @deploy('Install python packages using `uv tool`')
-def install_uv_tools(packages, **kwargs):
-    user = get_active_user(**kwargs)
+def install_uv_tools(username, packages):
+    logger.warning(f'INSTALL UV PACKAGES {packages} KW:')
+    # user = get_active_user(**kwargs)
     packages = to_list(packages)
 
-    uv_tools = [p['package'] for p in host.get_fact(UvTools, user=user)]
+    uv_tools = [p['package'] for p in host.get_fact(UvTools, user=username)]
     logger.debug(f'already installed uv tools: {uv_tools}')
 
     cmds = []
@@ -37,5 +38,7 @@ def install_uv_tools(packages, **kwargs):
             logger.warning(f'{package} already installed, not updating')
 
     if cmds:
-        env = {'UV_TOOL_BIN_DIR': '/usr/local/bin'} if user == 'root' else {}
-        server.shell(commands=cmds, _env=env, **kwargs)
+        env = {'UV_TOOL_BIN_DIR': '/usr/local/bin'} if username == 'root' else {}
+        server.shell(**run_as_user_args(username),
+                     _env=env,
+                     commands=cmds)
