@@ -23,8 +23,6 @@ def install_uv(**kwargs):
 
 @deploy('Install python packages using `uv tool`')
 def install_uv_tools(username, packages):
-    logger.warning(f'INSTALL UV PACKAGES {packages} KW:')
-    # user = get_active_user(**kwargs)
     packages = to_list(packages)
 
     uv_tools = [p['package'] for p in host.get_fact(UvTools, user=username)]

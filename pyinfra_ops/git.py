@@ -96,6 +96,8 @@ def find_latest_github_release(repo, valid_asset, client=None):
 
     logger.info(f'Found latest release of {repo} {r["name"]}: {url}')
 
+    # TODO: check this for getting releases checksums:
+    #       https://github.blog/changelog/2025-06-03-releases-now-expose-digests-for-release-assets/
     try:
         def valid_checksum_file(asset):
             name = asset['name'].lower()

@@ -85,9 +85,6 @@ def remove_ssh_key(username, keyname, ssh_dir=None):
 
 @deploy('Create unix user')
 def create_unix_user(username, public_keys=None, shell=None, groups=None):
-    # TODO: we will most certainly call this from a debian/ubuntu system
-    #       check it is the case, and use 'adduser' instead, so we don't have
-    #       to manually copy the debian bashrc file (which could become outdated at some point)
     if username in host.get_fact(Users):
         # user already exists, do not touch or modify
         return
@@ -98,14 +95,15 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
         server.user_authorized_keys(user=username, public_keys=public_keys)
         return
 
-    # create user on a non-Debian system
+    # otherwise, create user on a non-Debian system
     server.user(user=username,
                 groups=groups,
                 shell=shell or '/bin/bash',
                 public_keys=public_keys)
 
     # we need to add these files manually, as `server.user` will not use `adduser`
-    # from debian and so those files are not created automatically
+    # from debian and so those files are not created automatically. They come from
+    # Debian but apply to any OS that installs bash.
     files.put(src=localpath('files/debian_bashrc'),
               dest=f'/home/{username}/.bashrc',
               user=username, group=username)
