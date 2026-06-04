@@ -4,12 +4,11 @@
 from pyinfra import host, logger
 from pyinfra.api import deploy
 from pyinfra.operations import apt, server, files
-from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users, Which
+from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users
 from pyinfra.facts.files import File
 from pathlib import Path
-import io
 
-from .common import to_list, list_to_str, localpath, run_as_user_args
+from .common import localpath, run_as_user_args
 
 
 def get_system_info():
@@ -90,13 +89,21 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
         # user already exists, do not touch or modify
         return
 
+    # if we are on a Debian-based system, use debian tools to create the user
+    if host.get_fact(LinuxDistribution)['name'].lower() in ('debian', 'ubuntu'):
+        server.shell([f'adduser --disabled-password --gecos "" {username}'])
+        server.user_authorized_keys(user=username, public_keys=public_keys)
+        return
+
+    # otherwise, create user on a non-Debian system
     server.user(user=username,
                 groups=groups,
                 shell=shell or '/bin/bash',
                 public_keys=public_keys)
 
     # we need to add these files manually, as `server.user` will not use `adduser`
-    # from debian and so those files are not created automatically
+    # from debian and so those files are not created automatically. They come from
+    # Debian but apply to any OS that installs bash.
     files.put(src=localpath('files/debian_bashrc'),
               dest=f'/home/{username}/.bashrc',
               user=username, group=username)
@@ -106,46 +113,16 @@ def create_unix_user(username, public_keys=None, shell=None, groups=None):
               user=username, group=username)
 
 
-@deploy('Deploy Debian/Ubuntu base system')
-def deploy_debian_base_system(update=True, with_unattended_upgrades=True):
-    show_system_info()
+@deploy('Create service user')
+def create_service_user(username, authorize_login=False):
+    if authorize_login:
+        shell = '/bin/bash'
+    else:
+        shell = '/usr/sbin/nologin'
 
-    # run 'apt modernize-sources' unconditionally if we can (ie: apt version >= 3)
-    apt_version = host.get_fact(Command, 'apt --version').split()[1]  # first field is 'apt', 2nd is version
-    apt_major_version = int(apt_version.split('.')[0])
-    if apt_major_version >= 3:
-        server.shell('apt modernize-sources -y')
-
-    if update:
-        apt.update()
-        apt.upgrade()
-
-    apt.packages(['unattended-upgrades'], present=with_unattended_upgrades)
-
-    packages = [
-        # base dependencies
-        'systemd-timesyncd', 'vim', 'git', 'htop', 'iotop', 'tmux', 'moreutils',
-        'rsync', 'curl', 'file', 'ncdu', 'gnupg',
-        'acl',  # 'acl' is needed if we want to use pyinfra to push files to a given user, as it uses setfacl remotely
-        # dev dependencies
-        'python3', 'build-essential', 'cmake', 'ripgrep', 'fzf',
-    ]
-
-    apt.packages(packages=packages)
-
-    server.shell(name='configure vim to be the default editor',
-                 commands=['update-alternatives --set editor /usr/bin/vim.basic'])
-
-    # remove default non-root user, it is present by default in some VPS providers
-    default_users = [
-        'admin',     # gandi
-        'debian',    # gandi, debian images
-        'linuxuser', # vultr
-    ]
-
-    for user in default_users:
-        server.user(user=user,
-                    present=False)
+    server.user(user=username,
+                ensure_home=False,
+                shell=shell)
 
 
 @deploy('Deploy main user')
@@ -161,7 +138,7 @@ def deploy_main_user(user_cfg):
 
 
 @deploy('Configure firewall')
-def configure_firewall(allow_ports=None, authorized_ips=None):
+def configure_firewall(allow_ports=None, authorized_ips=None, reset=False):
     allow_ports = allow_ports or []
     authorized_ips = authorized_ips or []
 
@@ -171,10 +148,11 @@ def configure_firewall(allow_ports=None, authorized_ips=None):
     # ufw allow from 192.168.1.10 to any proto tcp port 80
     # ufw allow from 192.168.1.10    # should be sufficient, we just need to clear(allow) the host once, regardless of the ports
 
-    cmds = ['ufw --force reset',
-            'ufw default deny incoming',
-            'ufw default allow outgoing',
-            'ufw allow 22/tcp']  # always allow ssh
+    cmds = ['ufw --force reset'] if reset else []
+    cmds.extend(['ufw default deny incoming',
+                 'ufw default allow outgoing',
+                 'ufw allow 22/tcp',  # always allow ssh
+                 ])
 
     ports = {'ssh': 22,
              'http': 80,
@@ -216,6 +194,7 @@ def install_rust(username, version=None):
     # install rust using rustup
     commands = []
     if not host.get_fact(File, f'{home(username)}/.cargo/bin/rustup'):
+        files.file('/tmp/install_rustup.sh', present=False)  # ensure file is not there so we can write to it
         commands += ['curl https://sh.rustup.rs -sSf > /tmp/install_rustup.sh',
                      'sh /tmp/install_rustup.sh -y']
 
@@ -225,6 +204,7 @@ def install_rust(username, version=None):
 
     if username == 'root':
         # FIXME: this is not the best way to do it, we need to fix a way to put /root/.cargo on the path for root `sh`
+        #        look into using `get_active_user` and check e.g. how `install_uv` does it for inspiration
         commands += ['ln -s /root/.cargo/bin/cargo /usr/local/bin/cargo',
                      'ln -s /root/.cargo/bin/rustup /usr/local/bin/rustup']
 
@@ -261,87 +241,9 @@ def install_nodejs(major_version=20, with_webpack=False):
                    mode='755')
     server.shell(['/tmp/nodesource_setup.sh'])
 
-    apt.packages(['nodejs'])  # FIXME: add npm here?
+    apt.packages(['nodejs'])  # NOTE: 'npm' comes with 'nodejs' package
     if with_webpack:
         server.shell(['npm install -D webpack-cli',
                       'npm install -D webpack',
                       'npm install -D webpack-dev-server'],
                       _chdir='/root')
-
-
-def format_apt_sources_files(props: dict) -> str:
-    flattened = [(k, list_to_str(v)) for k, v in props.items()]
-    return '\n'.join(f'{k}: {v}' for k, v in flattened) + '\n'  # add newline at end of file
-
-
-# nice article about the deb822 format: https://blobfolio.com/2022/deb822-and-apt-key/
-# reference: https://wiki.debian.org/SourcesList
-def add_apt_repo(*, name, keyring_url, uri, suites=None, components=None):
-    keyring_name = f'{name.lower()}-archive-keyring'
-    keyring_file = f'/usr/share/keyrings/{keyring_name}.gpg'
-    apt_source_file = f'/etc/apt/sources.list.d/{name}.sources'
-
-    # import GPG signing key
-    server.shell(name=f'Import {name} GPG signing key',
-                 commands=[
-                     # 'mkdir -p --mode 755 /usr/share/keyrings',
-                     f'curl -fsSL {keyring_url} | gpg --dearmor > {keyring_file}',
-                 ])
-
-    # create apt sources file, using new deb822 format
-    repo_properties = {
-        'Enabled': 'yes',
-        'Types': 'deb',
-        'URIs': uri,
-        'Suites': suites,
-        'Components': components,
-        'Signed-By': keyring_file,
-    }
-    repo_file = io.StringIO(format_apt_sources_files(repo_properties))
-
-    files.put(name=f'Add {name} APT repo',
-              src=repo_file, dest=apt_source_file)
-
-
-def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
-    if get_config(host)['system'].get('enable_unattended_upgrades', True) is False:
-        logger.warning(f'Not enabling unattended-upgrades for {name}, config var is set to False')
-        return
-
-    if origins is None and origins_pattern is None:
-        raise ValueError("You need to specify either 'origins' or 'origins_pattern' "
-                         f"to enable unattended-upgrades for {name}")
-    lines = [f'## unattended upgrades for the {name} software']
-
-    if origins:
-        lines.extend(['', 'Unattended-Upgrade::Allowed-Origins {'])
-        lines.extend(f'        "{line}";' for line in to_list(origins))
-        lines.append('};')
-
-    if origins_pattern:
-        lines.extend(['', 'Unattended-Upgrade::Origins-Pattern {'])
-        lines.extend(f'        "{line}";' for line in to_list(origins_pattern))
-        lines.append('};')
-
-    lines.append('')
-
-    files.put(name=f'Add unattended-upgrades config for {name}',
-              src=io.StringIO('\n'.join(lines)),
-              dest=f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades')
-
-
-_UNATTENDED_UPGRADES = """## unattended upgrades for the {{ software }} software.
-
-Unattended-Upgrade::Allowed-Origins {
-    "{{ origin }}:{{ distro }}";
-};
-"""
-
-def add_unattended_upgrades(name, origin, distro=None):
-    """Add an unattended-upgrade file for the package(s) with the given name and origin repo."""
-    distro = distro or '${distro_codename}'
-    content = io.StringIO(_UNATTENDED_UPGRADES)
-    filename = f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades'
-    files.template(name=f'Create unattended upgrades file for {name}',
-                   src=content, dest=filename,
-                   software=name, origin=origin, distro=distro)

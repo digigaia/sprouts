@@ -1,0 +1,16 @@
+[Unit]
+Description={{ description }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ username }}
+Group={{ username }}
+Type=simple
+Restart=always
+RestartSec=5
+ExecStart={{ cmd }}
+TimeoutStopSec=300
+
+[Install]
+WantedBy=default.target
