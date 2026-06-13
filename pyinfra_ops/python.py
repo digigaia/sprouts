@@ -22,16 +22,20 @@ def install_uv(**kwargs):
 
 
 @deploy('Install python packages using `uv tool`')
-def install_uv_tools(username, packages):
+def install_uv_tools(username, packages, python=None):
     packages = to_list(packages)
 
     uv_tools = [p['package'] for p in host.get_fact(UvTools, user=username)]
     logger.debug(f'already installed uv tools: {uv_tools}')
 
     cmds = []
+    if python is not None:
+        opts = f'--python {python}'
+    else:
+        opts = ''
     for package in packages:
         if package not in uv_tools:
-            cmds += [f'uv tool install {package}']
+            cmds += [f'uv tool install {opts} {package}']
         else:
             logger.warning(f'{package} already installed, not updating')
 
