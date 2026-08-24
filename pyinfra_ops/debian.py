@@ -8,7 +8,7 @@ from pyinfra.facts.server import Command, Users
 import io
 
 from .common import to_list, list_to_str
-from .system import show_system_info
+from .system import get_system_info, show_system_info
 
 
 @deploy('Deploy Debian/Ubuntu base system')
@@ -110,3 +110,23 @@ def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
     files.put(name=f'Add unattended-upgrades config for {name}',
               src=io.StringIO('\n'.join(lines)),
               dest=f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades')
+
+
+# TODO: make this a pyinfra operation?
+def add_llvm_repo(llvm_version=None):
+    """Add the Debian/Ubuntu LLVM repo.
+
+    `llvm_version` can either be a specific LLVM version or `None`, in which
+    case the latest LLVM version will be used.
+    """
+    distro = get_system_info()['distro']['release_meta']['CODENAME']
+    uri = f'http://apt.llvm.org/{distro}/'
+    suite = f'llvm-toolchain-{distro}'
+    if llvm_version is not None:
+        suite = f'{suite}-{llvm_version}'
+
+    add_apt_repo(name='llvm',
+                 keyring_url='https://apt.llvm.org/llvm-snapshot.gpg.key',
+                 uri=uri,
+                 suites=[suite],
+                 components=['main'])
