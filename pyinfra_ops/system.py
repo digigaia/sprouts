@@ -194,7 +194,6 @@ def install_rust(username, version=None):
     # install rust using rustup
     commands = []
     if not host.get_fact(File, f'{home(username)}/.cargo/bin/rustup'):
-        files.file('/tmp/install_rustup.sh', present=False)  # ensure file is not there so we can write to it
         commands += ['curl https://sh.rustup.rs -sSf > /tmp/install_rustup.sh',
                      'sh /tmp/install_rustup.sh -y']
 
@@ -203,13 +202,13 @@ def install_rust(username, version=None):
                      f'rustup default {version}']
 
     if username == 'root':
-        # FIXME: this is not the best way to do it, we need to fix a way to put /root/.cargo on the path for root `sh`
-        #        look into using `get_active_user` and check e.g. how `install_uv` does it for inspiration
+        # this is actually the best way to do it. If we wanted to install directly in `/usr/local/bin`,
+        # then rustup with `CARGO_HOME=/usr/local` would also install stuff in `/usr/local/registry`, etc.
+        # and clutter `/usr/local`
         commands += ['ln -s /root/.cargo/bin/cargo /usr/local/bin/cargo',
                      'ln -s /root/.cargo/bin/rustup /usr/local/bin/rustup']
 
     server.shell(**run_as_user,
-                 #name=f'Install rustup for user {username}',
                  commands=commands)
 
 
