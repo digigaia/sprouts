@@ -11,9 +11,21 @@ from .common import to_list, list_to_str
 from .system import get_system_info, show_system_info
 
 
+def configure_locale(locale='en_US.UTF-8', charset='UTF-8'):
+    commands = [
+        f"sed -i -e 's/# {locale} {charset}/{locale} {charset}/' /etc/locale.gen",
+        f"echo LANG={locale} > /etc/default/locale",
+        "dpkg-reconfigure --frontend=noninteractive locales",
+        f"update-locale LANG={locale}"
+    ]
+    server.shell(commands)
+
+
 @deploy('Deploy Debian/Ubuntu base system')
 def deploy_base_system(update=True, with_unattended_upgrades=True):
     show_system_info()
+
+    configure_locale()
 
     # run 'apt modernize-sources' unconditionally if we can (ie: apt version >= 3)
     apt_version = host.get_fact(Command, 'apt --version').split()[1]  # first field is 'apt', 2nd is version
