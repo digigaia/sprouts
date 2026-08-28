@@ -12,6 +12,7 @@ from .system import get_system_info, show_system_info
 
 
 def configure_locale(locale='en_US.UTF-8', charset='UTF-8'):
+    apt.packages(['locales'], update=True)
     commands = [
         f"sed -i -e 's/# {locale} {charset}/{locale} {charset}/' /etc/locale.gen",
         f"echo LANG={locale} > /etc/default/locale",
