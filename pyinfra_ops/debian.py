@@ -11,14 +11,44 @@ from .common import to_list, list_to_str
 from .system import get_system_info, show_system_info
 
 
-def configure_locale(locale='en_US.UTF-8', charset='UTF-8'):
-    apt.packages(['locales'], update=True)
-    commands = [
-        f"sed -i -e 's/# {locale} {charset}/{locale} {charset}/' /etc/locale.gen",
-        f"echo LANG={locale} > /etc/default/locale",
-        "dpkg-reconfigure --frontend=noninteractive locales",
-        f"update-locale LANG={locale}"
-    ]
+@deploy('Configure locales')
+def configure_locale(default='C.UTF-8', generate=None):
+    """Configure the default and available locales on the system.
+
+    This will:
+     - set the provided default locale
+     - generate additional locales to be available for use. This can be useful
+       in the case of a server, where we want a `C.UTF-8` locale to be the default,
+       but would like to have others (e.g.: `en_US.UTF-8`) to be available for
+       users when logging over SSH.
+    """
+    match generate:
+        case None:
+            generate = []
+        case str(l):
+            generate = [l]
+        case list():
+            pass
+        case _:
+            raise ValueError(f'Invalid value for list of locales to generate: {generate}')
+
+    if default not in generate:
+        generate.append(default)
+
+    if all(locale in ['C', 'C.UTF-8', 'POSIX'] for locale in generate):
+        # locale is already available, no need to install or generate anything
+        commands = [f"echo LANG={default} > /etc/default/locale"]
+
+    else:
+        # install the `locales` package, generate the locales we want and set the default one
+        apt.packages(['locales'], update=True)
+        commands = list(f"sed -i -e 's/# {locale} UTF-8/{locale} UTF-8/' /etc/locale.gen"
+                        for locale in generate)
+        commands += [
+            "dpkg-reconfigure --frontend=noninteractive locales",
+            f"update-locale LANG={default}"
+        ]
+
     server.shell(commands)
 
 
@@ -26,7 +56,7 @@ def configure_locale(locale='en_US.UTF-8', charset='UTF-8'):
 def deploy_base_system(update=True, with_unattended_upgrades=True):
     show_system_info()
 
-    configure_locale()
+    configure_locale(default='C.UTF-8', generate='en_US.UTF-8')
 
     # run 'apt modernize-sources' unconditionally if we can (ie: apt version >= 3)
     apt_version = host.get_fact(Command, 'apt --version').split()[1]  # first field is 'apt', 2nd is version
