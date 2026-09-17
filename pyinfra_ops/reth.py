@@ -6,10 +6,10 @@ from __future__ import annotations
 from typing import Literal, Optional
 
 from pydantic import model_validator
-from pyinfra.operations import server, files, systemd
+from pyinfra import host, logger
 from pyinfra.api import deploy
 from pyinfra.facts.files import Directory
-from pyinfra import host, logger
+from pyinfra.operations import apt, files, server, systemd
 
 from .common import StrictModel, localpath, run_as_user_args
 from .ethereum import create_jwt_token
@@ -51,6 +51,28 @@ class Config(StrictModel):
         if not self.src_dir:
             self.src_dir = self.src_dir or f'{home(self.user)}/reth'
         return self
+
+
+################################################################################
+##                                                                            ##
+##   Install required dependencies                                            ##
+##                                                                            ##
+################################################################################
+
+def prepare():
+    # new Reth depends on latest llvm-sys (on 2026-07), which depends on LLVM 22
+    LLVM_VERSION = 22
+
+    # In case the required LLVM version is not in your distribution's default
+    # package repo, uncomment the following lines:
+    # debian.add_llvm_repo(llvm_version=LLVM_VERSION)
+    # apt.update()
+
+    apt.packages([
+        'm4',
+        f'llvm-{LLVM_VERSION}-dev',
+        f'libpolly-{LLVM_VERSION}-dev'
+    ])
 
 
 ################################################################################
