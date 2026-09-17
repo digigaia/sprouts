@@ -8,6 +8,7 @@ from typing import Literal, Optional
 from pydantic import model_validator
 from pyinfra import host, logger
 from pyinfra.operations import apt, server, files, systemd, python
+from pyinfra.facts.files import File
 from pyinfra.facts.systemd import SystemdStatus
 from pyinfra.api import deploy
 
@@ -216,7 +217,8 @@ def deploy_validator(cfg: Config, install_systemd_units=True):
 
 @deploy('Deploy Lighthouse')
 def deploy_lighthouse(cfg: Config, steps: DeploySteps):
-    # save systemd services state
+    # save initial install and systemd services state
+    first_time = not host.get_fact(File, '/usr/local/bin/lighthouse')
     beacon_running = host.get_fact(SystemdStatus).get('lighthousebeacon.service')
     validator_running = host.get_fact(SystemdStatus).get('lighthousevalidator.service')
     logger.warning(f'Beacon running: {beacon_running} - validator running: {validator_running}')
@@ -240,10 +242,10 @@ def deploy_lighthouse(cfg: Config, steps: DeploySteps):
         deploy_beacon(cfg, install_systemd_units=steps.install_systemd_units)
 
         if steps.install_systemd_units:
-            # restart service only if it was running before
+            # restart service only if it was running before, or if it is the first time we install it
             systemd.service(service='lighthousebeacon.service',
-                            running=beacon_running,
-                            restarted=beacon_running,
+                            running=beacon_running or first_time,
+                            restarted=beacon_running or first_time,
                             enabled=True,
                             daemon_reload=True)
 
@@ -253,10 +255,10 @@ def deploy_lighthouse(cfg: Config, steps: DeploySteps):
         deploy_validator(cfg, install_systemd_units=steps.install_systemd_units)
 
         if steps.install_systemd_units:
-            # restart service only if it was running before
+            # restart service only if it was running before, or if it is the first time we install it
             systemd.service(service='lighthousevalidator.service',
-                            running=validator_running,
-                            restarted=validator_running,
+                            running=validator_running or first_time,
+                            restarted=validator_running or first_time,
                             enabled=True,
                             daemon_reload=True)
 
