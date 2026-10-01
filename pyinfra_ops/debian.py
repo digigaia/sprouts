@@ -4,7 +4,8 @@
 from pyinfra import host
 from pyinfra.api import deploy
 from pyinfra.operations import apt, server, files
-from pyinfra.facts.server import Command, Users
+from pyinfra.facts.files import FileContents
+from pyinfra.facts.server import Command, Locales, Users
 import io
 
 from .common import to_list, list_to_str
@@ -35,8 +36,15 @@ def configure_locale(default='C.UTF-8', generate=None):
     if default not in generate:
         generate.append(default)
 
-    if all(locale in ['C', 'C.UTF-8', 'POSIX'] for locale in generate):
+    # check whether we actually have to do something
+    installed_locales = host.get_fact(Locales)
+
+    if all(locale in installed_locales for locale in generate):
         # locale is already available, no need to install or generate anything
+        # just set default locale if needed
+        if host.get_fact(FileContents, path='/etc/default/locale') == [f'LANG={default}']:
+            return
+
         commands = [f"echo LANG={default} > /etc/default/locale"]
 
     else:
@@ -76,7 +84,7 @@ def deploy_base_system(update=True, with_unattended_upgrades=True):
         'rsync', 'curl', 'file', 'ncdu', 'gnupg',
         'acl',  # 'acl' is needed if we want to use pyinfra to push files to a given user, as it uses setfacl remotely
         # dev dependencies
-        'python3', 'build-essential', 'cmake', 'ripgrep', 'fzf',
+        'python3', 'build-essential', 'cmake'  # TODO: move build-essential and cmake in a different func
     ]
 
     apt.packages(packages=packages)

@@ -17,6 +17,7 @@ def get_system_info():
     mem = int(mem)
 
     arch = host.get_fact(Arch)
+    # TODO: check if this isn't better implemented with deb.DebArch fact
     if arch == 'x86_64':
         arch = 'amd64'
     elif arch == 'aarch64':
@@ -186,7 +187,7 @@ def configure_firewall(allow_ports=None, authorized_ips=None, reset=False):
 
 
 @deploy('Install the Rust programming language')
-def install_rust(username, version=None):
+def install_rust(username, version=None, profile=None):
     run_as_user = run_as_user_args(username)
 
     apt.packages('clang')
@@ -194,19 +195,21 @@ def install_rust(username, version=None):
     # install rust using rustup
     commands = []
     if not host.get_fact(File, f'{home(username)}/.cargo/bin/rustup'):
+        profile = f'--profile {profile}' if profile else ''
         commands += ['curl https://sh.rustup.rs -sSf > /tmp/install_rustup.sh',
-                     'sh /tmp/install_rustup.sh -y']
+                     f'sh /tmp/install_rustup.sh {profile} -y']
+
+        if username == 'root':
+            # this is actually the best way to do it. If we wanted to install directly in `/usr/local/bin`,
+            # then rustup with `CARGO_HOME=/usr/local` would also install stuff in `/usr/local/registry`, etc.
+            # and clutter `/usr/local`
+            commands += ['ln -s /root/.cargo/bin/cargo /usr/local/bin/cargo',
+                         'ln -s /root/.cargo/bin/rustup /usr/local/bin/rustup']
+
+    commands += ['rustup update']
 
     if version is not None:
-        commands += ['rustup update',
-                     f'rustup default {version}']
-
-    if username == 'root':
-        # this is actually the best way to do it. If we wanted to install directly in `/usr/local/bin`,
-        # then rustup with `CARGO_HOME=/usr/local` would also install stuff in `/usr/local/registry`, etc.
-        # and clutter `/usr/local`
-        commands += ['ln -s /root/.cargo/bin/cargo /usr/local/bin/cargo',
-                     'ln -s /root/.cargo/bin/rustup /usr/local/bin/rustup']
+        commands += [f'rustup default {version}']
 
     server.shell(**run_as_user,
                  commands=commands)
