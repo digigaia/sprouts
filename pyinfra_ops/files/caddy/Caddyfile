@@ -1,0 +1,5 @@
+# import all snippets first
+import /etc/caddy/snippets/*.caddy
+
+# import all virtual server configurations
+import /etc/caddy/sites/*.caddy

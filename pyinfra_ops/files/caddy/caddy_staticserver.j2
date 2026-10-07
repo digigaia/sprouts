@@ -1,0 +1,7 @@
+{{ server_name }} {
+	import site_logger /var/log/caddy/{{ server_name }}.access.log
+	import custom_errors
+
+	root * {{ root }}
+	file_server
+}

@@ -1,0 +1,11 @@
+# reusable logging snippet taking log path as an argument
+(site_logger) {
+	log {
+		output file {args[0]} {
+			roll_size 50mb
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format json
+	}
+}
