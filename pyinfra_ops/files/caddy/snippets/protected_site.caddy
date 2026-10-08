@@ -1,0 +1,10 @@
+# protect a site with basic auth using the list of users stored here
+(protected_site) {
+	basic_auth {
+		# format: <username> <bcrypt_hash>
+		# these can be read out of a .htpasswd file or created with the command:
+		# $ caddy hash-password   # enter, then type your password
+		nico    $2a$14$M7Dcwht7/6QHyqs.XjFqO.jS4F4oiW0qvCbZ0ZRVEG4havIVfj5aS
+		amaury  $2a$14$VYOXwMQKn3ykkcuwLqHh.upsIveWhYOZWZeDcFDKJpgs6lbm2yhh2
+	}
+}

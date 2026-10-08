@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from pathlib import Path
+
+from pyinfra import logger
 from pyinfra.api import deploy
 from pyinfra.operations import apt, files
 
@@ -27,11 +30,10 @@ def install():
               dest='/etc/caddy/Caddyfile')
 
     # copy available snippets in their snippets folder
-    snippets = ['logging', 'errors']
-    for snippet in snippets:
-        files.put(name=f'Copy {snippet} snippet',
-                  src=localpath(f'files/caddy/{snippet}.caddy'),
-                  dest=f'/etc/caddy/snippets/{snippet}.caddy')
+    snippets_dir = Path(localpath('files/caddy/snippets/'))
+    for snippet in snippets_dir.glob('*.caddy'):
+        files.put(src=snippet.absolute(),
+                  dest=f'/etc/caddy/snippets/{snippet.name}')
 
 
 @deploy('Install Doge 404 error pages')
@@ -42,14 +44,14 @@ def install_doge_errors():
 
 
 @deploy('Deploy caddy config for a given server name')
-def deploy_config(server_name, root, src=None, htpasswd_path=None):
+def deploy_config(server_name, root, src=None, protected=False):
     """Deploy the Caddyfile config file for a static website.
 
     Args:
         server_name: the server names, usually its DNS value (eg: www.example.com)
         root: the folder from which to serve files
         src: the template to be used for the config, a good default is provided
-        htpasswd_path: the remote path to a htpasswd file (optional)
+        protected: whether to protect the site with basic_auth (htpasswd)
     """
     if not root.endswith('/'):
         root = root + '/'
@@ -62,4 +64,4 @@ def deploy_config(server_name, root, src=None, htpasswd_path=None):
                    dest=f'/etc/caddy/sites/{server_name}.caddy',
                    root=root,
                    server_name=server_name,
-                   htpasswd_path=htpasswd_path)
+                   protected=protected)

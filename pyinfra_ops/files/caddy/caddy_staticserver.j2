@@ -1,6 +1,9 @@
 {{ server_name }} {
 	import site_logger /var/log/caddy/{{ server_name }}.access.log
 	import custom_errors
+	{%- if protected %}
+	import protected_site
+	{%- endif %}
 
 	root * {{ root }}
 	file_server

@@ -4,7 +4,7 @@
 from pyinfra import host, logger
 from pyinfra.api import deploy
 from pyinfra.operations import apt, server, files
-from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users
+from pyinfra.facts.server import Arch, Command, LinuxDistribution, Users, Which
 from pyinfra.facts.files import File
 from pathlib import Path
 
@@ -236,7 +236,11 @@ def install_go(username, version=None):
 
 
 @deploy('Install NodeJS and (optionally) Webpack')
-def install_nodejs(major_version=20, with_webpack=False):
+def install_nodejs(major_version=24, with_webpack=False):
+    if host.get_fact(Which, 'node'):
+        logger.warning('NodeJS already installed, not updating it')
+        return
+
     # install recent version of Node
     files.download(src=f'https://deb.nodesource.com/setup_{major_version}.x',
                    dest='/tmp/nodesource_setup.sh',

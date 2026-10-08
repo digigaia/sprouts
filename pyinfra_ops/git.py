@@ -38,7 +38,8 @@ def checkout_git_repo(src, dest, user=None, branch=None, tag=None, ssh_key=None,
     run_as_user = run_as_user_args(user) if user else {}
 
     if ssh_key:
-        env = {'GIT_SSH_COMMAND': f'ssh -o StrictHostKeyChecking=no -i {ssh_key}'}
+        # note: `-o IdentitiesOnly=yes` prevents SSH from attempting other loaded agent keys first
+        env = {'GIT_SSH_COMMAND': f'ssh -o StrictHostKeyChecking=no -o IdentitiesOnly=yes -i "~/.ssh/{ssh_key}"'}
     else:
         env = {}
 
