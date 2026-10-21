@@ -6,7 +6,7 @@ import inspect
 import os
 
 from pydantic import BaseModel, ConfigDict
-from pyinfra import host, logger
+from pyinfra import host
 from pyinfra.facts.server import User
 
 

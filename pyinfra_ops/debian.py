@@ -3,7 +3,7 @@
 
 from pyinfra import host
 from pyinfra.api import deploy
-from pyinfra.operations import apt, server, files
+from pyinfra.operations import apt, server, files, systemd
 from pyinfra.facts.files import FileContents
 from pyinfra.facts.server import Command, Locales, Users
 import io
@@ -161,6 +161,23 @@ def enable_unattended_upgrades(name, *, origins=None, origins_pattern=None):
     files.put(name=f'Add unattended-upgrades config for {name}',
               src=io.StringIO('\n'.join(lines)),
               dest=f'/etc/apt/apt.conf.d/52unattended-{name.lower()}-upgrades')
+
+
+def enable_persistent_journal():
+    """Tell systemd-journald to write logs to disk instead of keeping them in-memory."""
+    # create journal directory
+    cmds = ['mkdir -p /var/log/journal',
+            'systemd-tmpfiles --create --prefix /var/log/journal']
+    server.shell(cmds)
+
+    # configure systemd journald to use persistent logs
+    files.line(path='/etc/systemd/journald.conf',
+               line='^#?Storage=.*$',
+               replace='Storage=persistent')
+
+    # restart and flush current in-memory logs to disk
+    systemd.service('systemd-journald', restarted=True)
+    server.shell(['journalctl --flush'])
 
 
 # TODO: make this a pyinfra operation?
