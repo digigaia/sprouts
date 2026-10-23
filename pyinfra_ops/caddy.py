@@ -44,7 +44,7 @@ def install_doge_errors():
 
 
 @deploy('Deploy caddy config for a given server name')
-def deploy_config(server_name, root, src=None, protected=False):
+def deploy_config(server_name, root, src=None, protected=False, append_config=None):
     """Deploy the Caddyfile config file for a static website.
 
     Args:
@@ -64,4 +64,5 @@ def deploy_config(server_name, root, src=None, protected=False):
                    dest=f'/etc/caddy/sites/{server_name}.caddy',
                    root=root,
                    server_name=server_name,
-                   protected=protected)
+                   protected=protected,
+                   append_config=append_config)
