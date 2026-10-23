@@ -29,7 +29,7 @@ def config_git_user(username, git_name, git_email):
                value=git_email)
 
 
-def checkout_git_repo(src, dest, user=None, branch=None, tag=None, ssh_key=None, **kwargs):
+def checkout_git_repo(src, dest, user=None, branch=None, tag=None, ssh_key=None, with_submodules=False, **kwargs):
     # TODO: pyinfra `git.repo` operation has support for tags since 3.4
     #       investigate if we can replace our code with it
     if branch is not None and tag is not None:
@@ -37,14 +37,21 @@ def checkout_git_repo(src, dest, user=None, branch=None, tag=None, ssh_key=None,
 
     run_as_user = run_as_user_args(user) if user else {}
 
-    if ssh_key:
-        # note: `-o IdentitiesOnly=yes` prevents SSH from attempting other loaded agent keys first
-        env = {'GIT_SSH_COMMAND': f'ssh -o StrictHostKeyChecking=no -o IdentitiesOnly=yes -i "~/.ssh/{ssh_key}"'}
-    else:
+    if not ssh_key:
         env = {}
+    else:
+        if not isinstance(ssh_key, list):
+            ssh_key = [ssh_key]
+        # note: `-o IdentitiesOnly=yes` prevents SSH from attempting other loaded agent keys first
+        ssh_keys = ' '.join(f'-i "~/.ssh/{key}"' for key in ssh_key)
+        env = {'GIT_SSH_COMMAND': f'ssh -o StrictHostKeyChecking=no -o IdentitiesOnly=yes {ssh_keys}'}
 
     if tag:
         kwargs['pull'] = False  # do not try to pull if we are on a detached HEAD
+
+    if with_submodules:
+        kwargs['update_submodules'] = True
+        kwargs['recursive_submodules'] = True
 
     git.repo(**run_as_user, src=src, dest=dest, branch=branch, _env=env, **kwargs)
 
