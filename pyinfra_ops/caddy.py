@@ -44,7 +44,7 @@ def install_doge_errors():
 
 
 @deploy('Deploy caddy config for a given server name')
-def deploy_config(server_name, root, src=None, protected=False, append_config=None):
+def deploy_config(server_name, root, *, src=None, protected=False, custom_errors='server', append_config=''):
     """Deploy the Caddyfile config file for a static website.
 
     Args:
@@ -52,6 +52,7 @@ def deploy_config(server_name, root, src=None, protected=False, append_config=No
         root: the folder from which to serve files
         src: the template to be used for the config, a good default is provided
         protected: whether to protect the site with basic_auth (htpasswd)
+        custom_errors: 'local' | 'server' | None, use custom 404 page
     """
     if not root.endswith('/'):
         root = root + '/'
@@ -65,4 +66,5 @@ def deploy_config(server_name, root, src=None, protected=False, append_config=No
                    root=root,
                    server_name=server_name,
                    protected=protected,
+                   custom_errors=custom_errors,
                    append_config=append_config)
