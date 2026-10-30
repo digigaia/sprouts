@@ -30,11 +30,11 @@ def localpath(path: str | os.PathLike) -> Path:
 
 
 def run_as_user_args(username):
-    # TODO: check whether we really want to force the use when on @docker or @local
-    if str(host).startswith('@docker'):
-        # in docker, we run as root
+    if username == 'root':
         return {}
-    elif str(host) == '@local':
+
+    # TODO: check whether we really want to force the use when on @local
+    if str(host) == '@local':
         # locally, we run as the same user as the one running pyinfra
         return {}
     else:
