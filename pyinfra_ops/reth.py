@@ -12,6 +12,7 @@ from pyinfra.facts.files import Directory
 from pyinfra.operations import apt, files, server, systemd
 
 from .common import StrictModel, localpath, run_as_user_args
+from .debian import add_llvm_repo
 from .ethereum import create_jwt_token
 from .git import checkout_git_repo
 from .system import home
@@ -59,14 +60,19 @@ class Config(StrictModel):
 ##                                                                            ##
 ################################################################################
 
-def prepare():
-    # new Reth depends on latest llvm-sys (on 2026-07), which depends on LLVM 22
-    LLVM_VERSION = 22
+# new Reth depends on latest llvm-sys (on 2026-07), which depends on LLVM 22
+# Reth 2.9.0 depends on llvm-sys -> LLVM 23 (2026-10-28)
+LLVM_VERSION = 23
 
-    # In case the required LLVM version is not in your distribution's default
-    # package repo, uncomment the following lines:
-    # debian.add_llvm_repo(llvm_version=LLVM_VERSION)
-    # apt.update()
+def prepare(cfg: Config):
+    if cfg.build_profile != 'maxperf':
+        return
+
+    # the following is only needed when building in 'maxperf' profile
+    # TODO: check that we can't already get the required LLVM version from
+    #       the distribution's default package repo
+    add_llvm_repo(llvm_version=LLVM_VERSION)
+    apt.update()
 
     apt.packages([
         'm4',
@@ -93,7 +99,8 @@ def compile(cfg: Config):
     if cfg.build_profile == 'maxperf':
         # optimized build, see: https://reth.rs/installation/source.html
         cmd = 'cargo build --profile maxperf'
-        env = dict(RUSTFLAGS="-C target-cpu=native")
+        env = {'RUSTFLAGS': '-C target-cpu=native',
+               f'LLVM_SYS_{LLVM_VERSION}1_PREFIX': f'/usr/lib/llvm-{LLVM_VERSION}'}
 
     elif cfg.build_profile == 'release':
         cmd = 'cargo build --release'
