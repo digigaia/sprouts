@@ -34,7 +34,8 @@ def install_uv_tools(username, packages, python=None):
     else:
         opts = ''
     for package in packages:
-        if package not in uv_tools:
+        package_name = package.split('[')[0]  # remove package features
+        if package_name not in uv_tools:
             cmds += [f'uv tool install {opts} {package}']
         else:
             logger.warning(f'{package} already installed, not updating')
