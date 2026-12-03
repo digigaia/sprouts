@@ -62,18 +62,25 @@ def checkout_git_repo(src, dest, user=None, branch=None, tag=None, ssh_key=None,
                                f'git checkout {tag}'])
 
 
-def find_latest_github_tag(repo, client=None):
+def find_latest_github_tag(repo, client=None, raise_on_error=True):
     """Find the git tag for the latest github release for the given repo.
 
     :param repo: the "<user>/<reponame>" qualified repository name on github
     :type repo: str
     :param client: an instance of `httpx.Client` to use for the connection. Optional but recommended.
+    :param raise_on_error: if an error happened: if True, raise an Exception, otherwise return False
     :return: the git tag for the latest github release
     """
     client = client or httpx  # use default `httpx.get` connection if no client is provided
 
-    r = client.get(f'https://api.github.com/repos/{repo}/releases/latest').json()
-    return r['tag_name']
+    try:
+        r = client.get(f'https://api.github.com/repos/{repo}/releases/latest').json()
+        return r['tag_name']
+    except Exception:
+        if raise_on_error:
+            raise
+        else:
+            return None
 
 
 def find_latest_github_release(repo, valid_asset, client=None):
