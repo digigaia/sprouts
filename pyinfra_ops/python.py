@@ -45,3 +45,25 @@ def install_uv_tools(username, packages, python=None):
         server.shell(**run_as_user_args(username),
                      _env=env,
                      commands=cmds)
+
+
+@deploy('Remove python packages using `uv tool`')
+def uninstall_uv_tools(username, packages):
+    packages = to_list(packages)
+
+    uv_tools = [p['package'] for p in host.get_fact(UvTools, user=username)]
+    logger.debug(f'already installed uv tools: {uv_tools}')
+
+    cmds = []
+    for package in packages:
+        package_name = package.split('[')[0]  # remove package features
+        if package_name in uv_tools:
+            cmds += [f'uv tool uninstall {package_name}']
+        else:
+            logger.warning(f'{package_name} not installed, cannot remove it!')
+
+    if cmds:
+        env = {'UV_TOOL_BIN_DIR': '/usr/local/bin'} if username == 'root' else {}
+        server.shell(**run_as_user_args(username),
+                     _env=env,
+                     commands=cmds)
