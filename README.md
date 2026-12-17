@@ -1,4 +1,4 @@
-# Pyinfra operations
+# Sprouts - Pyinfra operations
 
 This repository contains a bunch of useful deploys and operations for Pyinfra.
 
@@ -18,7 +18,7 @@ This repository contains a bunch of useful deploys and operations for Pyinfra.
   Maybe starting with option 3. is better at the beginning, as moving from 3 to 1 or 2 is easy and we will not
   lose/forget any parameters in the transition. Explicit is better than implicit.
 
-  That also takes all the configuration management out of the pyinfra-ops repo to where it should actually be handled
+  That also takes all the configuration management out of the `sprouts` repo to where it should actually be handled
 
 
 - make sure we properly use paths to local files:

@@ -1,5 +1,5 @@
 [project]
-name = "pyinfra-ops"
+name = "sprouts"
 version = "0.1.0"
 description = "Pyinfra operations and deploys"
 readme = "README.md"
