@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 DigiGaia SCCL
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # see example: https://github.com/grafana/loki/blob/main/cmd/loki/loki-local-config.yaml
 auth_enabled: false
 

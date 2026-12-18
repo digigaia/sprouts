@@ -1,9 +1,8 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+# SPDX-FileCopyrightText: 2026 DigiGaia SCCL
+# SPDX-License-Identifier: AGPL-3.0-or-later
 
 from pathlib import Path
 
-from pyinfra import logger
 from pyinfra.api import deploy
 from pyinfra.operations import apt, files
 

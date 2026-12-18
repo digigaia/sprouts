@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 DigiGaia SCCL
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+version = 1
+
+# Generated files or hard-to-annotate files
+[[annotations]]
+path = [
+    "sprouts/files/caddy/Caddyfile",
+    "sprouts/files/caddy/snippets/*.caddy",
+    "sprouts/files/config.alloy",
+    # ".github/workflows/*.yml",
+]
+SPDX-FileCopyrightText = "DigiGaia SCCL"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# External files or computer-generated, without a (known) license
+[[annotations]]
+path = [
+    "sprouts/files/404-thisisdog.jpg",
+    "sprouts/files/Geth-Cancun-Prometheus.json",
+]
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "CC0-1.0"
+
+# External files with a known license
+[[annotations]]
+path = [
+    "sprouts/files/debian_bashrc",
+    "sprouts/files/debian_profile",
+]
+SPDX-FileCopyrightText = "Debian Project (from /etc/skel/.bashrc in the bash package)"
+SPDX-License-Identifier = "GPL-3.0-or-later"
