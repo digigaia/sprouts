@@ -100,7 +100,7 @@ def compile(cfg: Config):
                  name=f'Building Lighthouse - profile: {cfg.build_profile}',
                  commands=['make'],
                  _env=env,
-                 _chdir='~/lighthouse')
+                 _chdir=cfg.src_dir)
 
 
 @deploy('Install Lighthouse binary')
